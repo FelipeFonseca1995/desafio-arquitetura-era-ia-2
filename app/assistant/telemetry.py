@@ -9,6 +9,10 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from . import config
 
 
+def is_development() -> bool:
+    return config.APP_ENV.strip().lower() == "development"
+
+
 def setup() -> None:
     resource = Resource.create({"service.name": config.OTEL_SERVICE_NAME,
                                 "deployment.environment.name": config.APP_ENV})

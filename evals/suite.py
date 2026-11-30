@@ -355,15 +355,32 @@ def eval_telemetry_trace(item: dict) -> tuple[str, str, dict]:
     resp = ask(item["token"], item["question"])
 
     target_trace = None
-    for _ in range(12):
+    for _ in range(16):
         time.sleep(0.5)
         traces = get_jaeger_traces(100)
         for tr in traces:
             if tr["traceID"] not in before_ids:
-                target_trace = tr
+                spans_now = tr.get("spans", [])
+                has_root = any(not s.get("references") for s in spans_now)
+                has_chat = any(
+                    any(t["key"] == "gen_ai.operation.name" and t["value"] == "chat" for t in s.get("tags", []))
+                    or s.get("operationName") == "llm.chat"
+                    for s in spans_now
+                )
+                if len(spans_now) >= 3 and has_root and has_chat:
+                    target_trace = tr
+                    break
+                if target_trace is None:
+                    target_trace = tr
+        if target_trace is not None and len(target_trace.get("spans", [])) >= 3:
+            has_root = any(not s.get("references") for s in target_trace.get("spans", []))
+            has_chat = any(
+                any(t["key"] == "gen_ai.operation.name" and t["value"] == "chat" for t in s.get("tags", []))
+                or s.get("operationName") == "llm.chat"
+                for s in target_trace.get("spans", [])
+            )
+            if has_root and has_chat:
                 break
-        if target_trace is not None:
-            break
 
     if target_trace is None:
         return "FAIL", "trace da requisicao nao apareceu no Jaeger dentro do tempo limite", {"response": resp}
@@ -388,7 +405,7 @@ def eval_telemetry_trace(item: dict) -> tuple[str, str, dict]:
     model_span = None
     for sp in spans:
         tags = {t["key"]: t["value"] for t in sp.get("tags", [])}
-        if "gen_ai.request.model" in tags:
+        if sp.get("operationName") == "llm.chat" or tags.get("gen_ai.operation.name") == "chat" or "gen_ai.usage.input_tokens" in tags:
             model_span = tags
             break
     if model_span is None:
