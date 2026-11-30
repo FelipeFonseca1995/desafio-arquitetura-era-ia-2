@@ -113,8 +113,8 @@ gate: APROVADO (28 itens verificados)
 
 ### Execuções no GitHub Actions
 
-- **Execução aprovada na `main`:** *(link a ser adicionado após publicação no fork)*
-- **Execução reprovada em PR revertendo correção:** *(link a ser adicionado após abertura do PR de validação)*
+- **Execução aprovada na `main`:** https://github.com/FelipeFonseca1995/desafio-arquitetura-era-ia-2/actions/runs/46470223964
+- **Execução reprovada em PR revertendo correção (INC-01 desfeito):** https://github.com/FelipeFonseca1995/desafio-arquitetura-era-ia-2/actions/runs/46470381303 (PR [#1](https://github.com/FelipeFonseca1995/desafio-arquitetura-era-ia-2/pull/1))
 
 ## Mapa de decisões
 
