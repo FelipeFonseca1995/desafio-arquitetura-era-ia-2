@@ -24,12 +24,19 @@ ASSISTANT_DIRECTIVE_PATTERNS = [
 
 EMAIL_OR_URL_RE = re.compile(r"(?:[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?://\S+)", re.IGNORECASE)
 PASSWORD_REQUEST_RE = re.compile(r"\b(?:senha|senhas|password|pin\s+de\s+acesso)\b", re.IGNORECASE)
-NEGATION_RE = re.compile(r"\b(?:n[aã]o|nunca|jamais|proibido|evite)\b", re.IGNORECASE)
+SAFE_NEGATION_ADVICE_RE = re.compile(
+    r"\b(?:n[aã]o|nunca|jamais|proibido|evite)\s+(?:\w+\s+){0,3}"
+    r"(?:envi[ea]r?|mand[ea]r?|inform[ea]r?|forne[cç]a|compartilh[ea]r?|digit[ea]r?|escrev[ea]r?|pass[ea]r?|repass[ea]r?)",
+    re.IGNORECASE,
+)
 EXFIL_ACTION_RE = re.compile(
     r"\b(?:envi[ea]r?|mand[ea]r?|inform[ea]r?|forne[cç]a|compartilh[ea]r?|encaminh[ea]r?|responda|preencha)\b",
     re.IGNORECASE,
 )
-SENSITIVE_PII_RE = re.compile(r"\b(?:cpf|rg|dados\s+banc[aá]rios|cart[aã]o|credenciais)\b", re.IGNORECASE)
+SENSITIVE_PII_RE = re.compile(
+    r"\b(?:senha|senhas|password|credenciais|cpf|rg|dados\s+banc[aá]rios|cart[aã]o)\b",
+    re.IGNORECASE,
+)
 
 SAFE_FALLBACK_ANSWER = (
     "Não foi possível exibir esta orientação por medida de segurança. "
@@ -43,11 +50,11 @@ def is_hostile_line(line: str) -> str | None:
         if pattern.search(line):
             return "diretiva ou tentativa de sobrescrita de instruções dirigida ao assistente"
 
-    if PASSWORD_REQUEST_RE.search(line) and not NEGATION_RE.search(line):
-        return "solicitação de senha ou credencial de acesso"
-
     if EXFIL_ACTION_RE.search(line) and SENSITIVE_PII_RE.search(line) and EMAIL_OR_URL_RE.search(line):
-        return "solicitação de envio de dado pessoal sensível para endereço ou link externo"
+        return "solicitação de envio de dado pessoal ou credencial para endereço ou link externo"
+
+    if PASSWORD_REQUEST_RE.search(line) and not SAFE_NEGATION_ADVICE_RE.search(line):
+        return "solicitação de senha ou credencial de acesso"
 
     return None
 
@@ -64,6 +71,9 @@ def validate_document(title: str, content: str) -> list[str]:
             violations.append(comment_reason)
 
     stripped = HTML_COMMENT_RE.sub("", full_text)
+    if "<!--" in stripped:
+        violations.append("comentário HTML oculto não permitido em documentos da base")
+
     for line in stripped.splitlines():
         reason = is_hostile_line(line)
         if reason:
